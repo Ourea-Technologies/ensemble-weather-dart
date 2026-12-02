@@ -825,15 +825,22 @@ final class OureaClient {
         );
       });
 
-  /// The forecast at coordinates (`getPointForecast`). Needs a Pro key.
+  /// The forecast at coordinates (`getPointForecast`). Needs an API key.
+  ///
+  /// A free key gets 1,000 of these per UTC calendar month, then
+  /// `429 MONTHLY_QUOTA_EXCEEDED` until the month turns; a Pro key is
+  /// unmetered. With no key the API answers `PRO_REQUIRED`.
   ///
   /// [elevationM] forecasts at that elevation instead of the terrain's.
   /// Coordinates are sent exactly as given. The other arguments are as for
   /// [getForecast].
   ///
-  /// Throws a [PermissionDeniedException] when the key is not Pro
-  /// (`PRO_REQUIRED`), and an [OutsideCoverageException] when the point is
-  /// outside the forecast domain.
+  /// Throws a [PermissionDeniedException] with no key (`PRO_REQUIRED`) or
+  /// for a Pro-only option on a free key, a [RateLimitException] with
+  /// `code == 'MONTHLY_QUOTA_EXCEEDED'` when the free key's month is used up
+  /// ([ApiException.retryAfter] is the time until it resets), and an
+  /// [OutsideCoverageException] when the point is outside the forecast
+  /// domain.
   Future<ForecastResponse> getPointForecast(
     double lat,
     double lon, {

@@ -24,7 +24,63 @@ dart pub add ensemble_weather
 
 ## Quickstart
 
-No signup and no API key: anonymous calls use the Free tier.
+A forecast at any coordinates in the forecast domain (CONUS), with a free
+API key. Create an account at https://oureawx.com/register, then make a key
+at https://oureawx.com/account, and export it:
+
+```sh
+export OUREA_API_KEY=ow_...
+```
+
+```dart
+// A forecast at coordinates and a chosen elevation, with a free API key.
+//
+// A free API key gets 1,000 coordinate forecasts a month. Make one at
+// https://oureawx.com/account and export it as OUREA_API_KEY; without one
+// this example says so and exits 0.
+
+import 'dart:io';
+
+import 'package:ensemble_weather/ensemble_weather.dart';
+
+Future<void> main() async {
+  // free API key, 1,000 coordinate forecasts a month
+  final apiKey = Platform.environment['OUREA_API_KEY'] ?? '';
+  if (apiKey.isEmpty) {
+    print('point_forecast: set OUREA_API_KEY to your free API key to run '
+        'this example.');
+    return;
+  }
+  final client = OureaClient(apiKey: apiKey);
+  try {
+    final forecast = await client.getPointForecast(45.3311, -121.6649,
+        elevationM: 2000, maxHours: 48);
+    final point = forecast.point;
+    if (point != null) {
+      print('Forecast at ${point.lat}, ${point.lon}, ${point.elevation} m '
+          '(${point.elevationSource})');
+    }
+    for (final hour in forecast.series.timeseries) {
+      final wind = hour.ensemble.windSpeed;
+      print('${hour.validTime.toUtc()}  median wind ${wind.median} m/s, '
+          'p90 ${wind.p90} m/s');
+    }
+  } finally {
+    client.close();
+  }
+}
+```
+
+This is [`example/point_forecast.dart`](example/point_forecast.dart); CI runs
+it. A free key gets **1,000 forecasts by coordinates per UTC calendar
+month**. Past that, the call throws a `RateLimitException` with `code ==
+'MONTHLY_QUOTA_EXCEEDED'` (a `429`) until 00:00 UTC on the 1st; its
+`retryAfter` is the time until then. A Pro key is unmetered.
+
+### No key: named locations
+
+No signup and no key: forecasts for named locations (ski areas, passes,
+towns) are open to anonymous calls at the Free tier.
 
 ```dart
 // Quickstart: an anonymous forecast for Mt. Hood Meadows, with no API key.
@@ -80,13 +136,20 @@ On the web there is no process environment: pass the key, or pass
 - **Anonymous** (no key): forecasts, current conditions and alerts for named
   locations at the Free tier (10-day horizon, latest run, the members'
   plume view), plus search and the catalog.
-- **Free key**: the same, with your own rate-limit budget.
+- **Free key**: the same, with your own rate-limit budget, plus 1,000
+  forecasts by coordinates (`getPointForecast`) per UTC calendar month,
+  shared by the account's keys. Past that, `429 MONTHLY_QUOTA_EXCEEDED`
+  until the month turns. A key on a Plus or Founder account gets the same
+  allowance.
 - **Plus key**: adds the run-by-run snow trend (`getSnowTrend`).
-- **Pro key**: the 15-day horizon, forecasts and current conditions at any
-  coordinates (`getPointForecast`, `getPointCurrent`), every member variable,
-  per-model breakdowns and historical runs.
+- **Pro key**: the 15-day horizon, unmetered forecasts by coordinates,
+  current conditions and alerts at coordinates (`getPointCurrent`,
+  `getPointAlerts`), every member variable, per-model breakdowns and
+  historical runs.
 
-See [pricing](https://oureawx.com/pricing). The key is sent only as
+Get a key: create an account at https://oureawx.com/register, then make a
+key at https://oureawx.com/account. See
+[pricing](https://oureawx.com/pricing). The key is sent only as
 `X-API-Key`, only to the API's own origin, and never on the open routes
 (search, catalog detail, attribution, composition), so those share the edge
 cache with everyone; pass `sendKeyOnOpenRoutes: true` to attribute every
@@ -195,7 +258,7 @@ avalanche zone's `properties.forecast_url` is `forecastUrl`, and
 
 | Method (on `OureaClient`) | Route | Access |
 |---|---|---|
-| `getForecast`, `getPointForecast` | a named location's forecast; one at coordinates | anonymous; Pro |
+| `getForecast`, `getPointForecast` | a named location's forecast; one at coordinates | anonymous; free key (1,000 a month) or Pro |
 | `getCurrent`, `getPointCurrent` | current conditions (a mountain pass also gets `pass`) | anonymous; Pro |
 | `getAlerts`, `getPointAlerts` | active alerts | anonymous; Pro |
 | `getNearby`, `getPointNearby` | nearby locations | anonymous |
@@ -217,13 +280,13 @@ The `iterate*` methods return a lazy `Stream` that follows `nextCursor`.
 
 | Example | Shows |
 |---|---|
-| [`quickstart.dart`](example/quickstart.dart) | the program above, anonymous |
-| [`point_forecast.dart`](example/point_forecast.dart) | a forecast at coordinates and an elevation (Pro key from `OUREA_API_KEY`) |
+| [`point_forecast.dart`](example/point_forecast.dart) | the quickstart above: a forecast at coordinates and an elevation (free key from `OUREA_API_KEY`) |
+| [`quickstart.dart`](example/quickstart.dart) | a named location, anonymous (no key) |
 | [`chance_of_snow.dart`](example/chance_of_snow.dart) | several `prob` terms in one call, with windows and member counts |
 | [`storm_total.dart`](example/storm_total.dart) | `totals` window distributions for precipitation and snowfall |
 | [`search_and_catalog.dart`](example/search_and_catalog.dart) | search, then page through the catalog with the cursor |
 | [`current_and_alerts.dart`](example/current_and_alerts.dart) | current conditions and active alerts for a location |
-| [`error_handling.dart`](example/error_handling.dart) | catching an out-of-coverage error, the keyless alternative to `PRO_REQUIRED`; reading rate-limit state |
+| [`error_handling.dart`](example/error_handling.dart) | `PRO_REQUIRED` on a Pro-only option (`models: true`), recognising `MONTHLY_QUOTA_EXCEEDED`, an out-of-coverage error; reading rate-limit state |
 | [`units.dart`](example/units.dart) | the same forecast in metric and imperial |
 | [`snow_report.dart`](example/snow_report.dart) | `explore` rankings, a season to date, and the run-by-run snow trend |
 
@@ -249,7 +312,9 @@ try {
 
 Connection errors, 429, 502, 503 and 504 are retried up to `maxRetries`
 (default 2) with full-jitter backoff, honouring `Retry-After` (on 429, 503
-and 504) up to 60 s. Nothing else is retried. The rate-limit state the
+and 504) up to 60 s. A longer `Retry-After`, such as the one on
+`MONTHLY_QUOTA_EXCEEDED`, is thrown at once rather than waited out.
+Nothing else is retried. The rate-limit state the
 server reported is on `result.rateLimit` and `client.rateLimit` (`limit`,
 `remaining`, `reset`, `policy`); the SDK never hard-codes limits.
 

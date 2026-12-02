@@ -8,6 +8,18 @@ contract v1.
 
 ## [Unreleased]
 
+### Changed
+
+- Docs and examples follow the API's free coordinate allowance (KAN-3847):
+  a free API key gets 1,000 forecasts by coordinates per UTC calendar
+  month, then `429 MONTHLY_QUOTA_EXCEEDED`. The README quickstart now leads
+  with `example/point_forecast.dart`, a coordinate forecast with a free key
+  from `OUREA_API_KEY`, and keeps the anonymous named-location quickstart as
+  the no-signup path. `example/error_handling.dart` shows `PRO_REQUIRED` on
+  a Pro-only option (`models: true`) and recognises `MONTHLY_QUOTA_EXCEEDED`
+  by `RateLimitException.code`. The `getPointForecast` documentation no
+  longer says it needs a Pro key. No code change.
+
 ## [0.1.0] - unreleased
 
 The first release on pub.dev. Targets the v1 contract at
@@ -20,7 +32,7 @@ for byte).
   pure Dart on the `http` package, so it runs on the Dart VM and in Flutter
   on every platform, including the web.
   - Forecasts: `getForecast` (a named location, anonymous) and
-    `getPointForecast` (coordinates and an elevation, Pro), with `prob`
+    `getPointForecast` (coordinates and an elevation, an API key), with `prob`
     terms (`Chance`), window totals (`Total`), `members` (`Members.all` or
     the plume view, `Members.plume`), per-model breakdowns, extra
     elevations, historical runs and the nowcast options.

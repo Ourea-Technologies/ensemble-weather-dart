@@ -160,6 +160,12 @@ Map<String, Object?> _forecast(Map<String, String> query) {
         _error('LOCATION_NOT_FOUND', 'No location ${parts[1]}/${parts[2]}.')
       );
     }
+    if (query['models'] == 'true' && !keyed) {
+      return (
+        403,
+        _error('PRO_REQUIRED', '`models` requires a Pro subscription.')
+      );
+    }
     return (200, _forecast(query));
   }
   if (parts.isNotEmpty && parts.first == 'locations' && parts.length >= 4) {

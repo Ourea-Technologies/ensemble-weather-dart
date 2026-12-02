@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Ourea Technologies. SPDX-License-Identifier: BSD-2-Clause
 
 // Every example runs, against the local stub server (never the real API),
-// anonymous and with a key, and the README quickstart is the example
-// verbatim.
+// anonymous and with a key, and the README quickstart blocks are the
+// examples verbatim.
 
 @TestOn('vm')
 library;
@@ -65,16 +65,21 @@ void main() {
     }
   });
 
-  test('the README quickstart is example/quickstart.dart verbatim', () {
+  test('the README quickstart blocks are the examples verbatim', () {
     final readme =
         File('README.md').readAsStringSync().replaceAll('\r\n', '\n');
-    final block = RegExp(r'```dart\n(.*?)```', dotAll: true).firstMatch(readme);
-    expect(block, isNotNull, reason: 'README has no Dart code');
-    expect(
-        block!.group(1),
-        File('example/quickstart.dart')
-            .readAsStringSync()
-            .replaceAll('\r\n', '\n'));
+    final pattern = RegExp(r'```dart\n(.*?)```', dotAll: true);
+    final blocks = [for (final m in pattern.allMatches(readme)) m.group(1)];
+    expect(blocks.length, greaterThanOrEqualTo(2),
+        reason: 'README has no Dart code');
+    String example(String name) =>
+        File('example/$name').readAsStringSync().replaceAll('\r\n', '\n');
+    expect(blocks[0], example('point_forecast.dart'),
+        reason: 'the README quickstart must lead with '
+            'example/point_forecast.dart verbatim');
+    expect(blocks[1], example('quickstart.dart'),
+        reason: "the README's no-key snippet must be "
+            'example/quickstart.dart verbatim');
   });
 
   for (final example in _examples()) {

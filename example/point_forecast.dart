@@ -1,18 +1,22 @@
-// A forecast at coordinates and a chosen elevation (needs a Pro key).
+// A forecast at coordinates and a chosen elevation, with a free API key.
 //
-// Reads the key from OUREA_API_KEY; without one it says so and exits 0.
+// A free API key gets 1,000 coordinate forecasts a month. Make one at
+// https://oureawx.com/account and export it as OUREA_API_KEY; without one
+// this example says so and exits 0.
 
 import 'dart:io';
 
 import 'package:ensemble_weather/ensemble_weather.dart';
 
 Future<void> main() async {
-  if ((Platform.environment['OUREA_API_KEY'] ?? '').isEmpty) {
-    print(
-        'point_forecast: set OUREA_API_KEY to a Pro key to run this example.');
+  // free API key, 1,000 coordinate forecasts a month
+  final apiKey = Platform.environment['OUREA_API_KEY'] ?? '';
+  if (apiKey.isEmpty) {
+    print('point_forecast: set OUREA_API_KEY to your free API key to run '
+        'this example.');
     return;
   }
-  final client = OureaClient();
+  final client = OureaClient(apiKey: apiKey);
   try {
     final forecast = await client.getPointForecast(45.3311, -121.6649,
         elevationM: 2000, maxHours: 48);
